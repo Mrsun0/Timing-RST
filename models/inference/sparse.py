@@ -18,7 +18,7 @@ def _aggregate(
     a = tl.arange(0, H)
     v = V + n * D * H + a
     w = W + (n * 5 * D + j) * D
-    # Match either a single reduction or two partial sums, then the V5 head order.
+    # Match either a single reduction or two partial sums, then the dense head order.
     for half in tl.static_range(0, SPLIT):
         if half == 1:
             t0 = s0
@@ -89,7 +89,7 @@ from functools import lru_cache
 
 @lru_cache(None)
 def compatible(device, n, d, h, tf32):
-    """Probe the reduction order of this CUDA shape once. Zero selects V5."""
+    """Probe the reduction order of this CUDA shape once. Zero selects the dense decoder."""
     if tf32 or h != 128:
         return False
     rng = torch.Generator(device=device).manual_seed(487)

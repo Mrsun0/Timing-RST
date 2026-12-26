@@ -1,8 +1,8 @@
-"""Shared partition, block batching, V4 merge and adaptive view scheduling."""
+"""Shared partition, block batching, merge and adaptive view scheduling."""
 
 import torch
 import numpy as np
-from .native import policy, v4core
+from .native import policy, routing_core
 
 
 def route(net, x, kind, j, cap, strategy, cfg, capacity, predictor):
@@ -50,7 +50,7 @@ def route(net, x, kind, j, cap, strategy, cfg, capacity, predictor):
                 views[:, 4] = swap[d]
             packed[d] = views.reshape(-1, u.shape[1])
         edges, _ = blocks.finish(packed, weight, 3, 3, 1 if swap is None else 17)
-        y, r = v4core.run(points, edges, 16, 32, 6)
+        y, r = routing_core.run(points, edges, 16, 32, 6)
         return strategy.after_merge(points, y, r)
 
     # Two candidate entry pins per nontrivial block. Keep their rows paired.
@@ -129,7 +129,7 @@ def route(net, x, kind, j, cap, strategy, cfg, capacity, predictor):
             swap[d][hot[d]] = add[d]
         accept(ix, *solve(sub, x[ix], pr, w, swap))
     ix = remaining()
-    # Preserve the calibrated V5 exception for the uniform 0.2 sweep.
+    # Preserve the calibrated exception for the uniform 0.2 sweep.
     if len(ix) and not (kind == "uniform" and j == 2):
         stats["rotate_n"] = len(ix)
         sub = batch(x[ix], 4)

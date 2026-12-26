@@ -180,4 +180,4 @@ Tree repair(const Points &p, Tree t, int rounds, int width, Stats &stats) {
   }
   return t;
 }
-PYBIND11_MODULE(v4core, m) { bind_pass(m, "run", repair); }
+PYBIND11_MODULE(routing_core, m) { bind_pass(m, "run", repair); }

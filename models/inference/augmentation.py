@@ -3,7 +3,7 @@
 import time
 import torch
 import numpy as np
-from large.native import v4core
+from large.native import routing_core
 from .incremental import greedy
 
 
@@ -51,7 +51,7 @@ def decode(net, x, weight, views, cap, pack=2, predictor=greedy, stats=None):
         metrics = np.zeros((views * n, 2))
     else:
         # Zero repair rounds: only compute L and R on the original coordinates.
-        _, metrics = v4core.run(np.tile(x, (views, 1, 1)), candidates, 0, 1, 6)
+        _, metrics = routing_core.run(np.tile(x, (views, 1, 1)), candidates, 0, 1, 6)
     score = metrics[:, :2] @ np.array([1 - weight, weight])
     ids = np.argmin(score.reshape(views, n), axis=0) * n + np.arange(n)
     edges, lr = candidates[ids], metrics[ids, :2]

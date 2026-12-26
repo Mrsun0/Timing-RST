@@ -1,45 +1,45 @@
 # Towards Timing-Driven Routing: An Efficient Learning Based Geometric Approach
 
-This repository implements the ICCAD 2023 Timing-RST Actor. The current inference tools add a shared incremental decoder and two divide-and-merge modes for large nets.
+Timing-RST learns to route a net while balancing wirelength and the longest path from the source to any sink. Use the Actor directly on small nets, or divide large nets into blocks and merge their trees. The large-net experiments below extend the original ICCAD 2023 evaluation.
 
-Paper: [ICCAD 2023](https://mrsun0.github.io/gwsun.github.io/files/Routing_Wirelength_Timing.pdf)
+[Paper](https://mrsun0.github.io/gwsun.github.io/files/Routing_Wirelength_Timing.pdf) · [Results](#results) · [Installation](#installation) · [Quick start](#quick-start) · [Reproduction](#reproduction) · [Citation](#citation)
 
-## Clarification on Metric Definitions
+## Results
 
-We noticed that a recent work ([PatLabor](https://chen-zhi-yang.github.io/files/Pareto_Optimization_of_Timing_Driven_Routing_Trees.pdf), DAC'25) reimplements our method (referred to as YSD) and reports trade-off curves that appear worse than SALT in some ranges. We clarify the metric definitions as follows.
+### Large nets · 1,000 pins
 
-- **In our paper (Timing-RST)**, the radius $R$ is the **maximum source–sink path length** on the routing tree:
+Each panel compares the same 1,000 nets across **basement**, **enhancement** and [SALT](https://github.com/chengengjie/salt). Each marker represents one parameter setting. Smaller values on both axes are better.
 
-$$
-R(T)=\max_{v\in V\setminus\{s\}} d_T(s,v).
-$$
+[![Wirelength and radius of basement, enhancement and SALT on uniform and clustered nets. The lower row enlarges the low-radius region.](results/degree1000/pareto.png)](results/degree1000/pareto.svg)
 
-  Fig. 10 uses the normalized axes $L/L_{\mathrm{FLUTE}}$ and $R/R_{\mathrm{CL}}$.
+**How much wirelength is needed for a given radius?** For a mean radius at most 1.05 times the CL reference, the table gives the shortest mean wirelength among tested settings that meet the bound. Values are in the input coordinate units. No interpolation is used.
 
-- **In PatLabor**, the path metric is the **shallowness** $\alpha$, i.e. the **maximum stretch relative to the Manhattan distance**:
+| Distribution | basement | enhancement | SALT | Wirelength saved by enhancement vs. SALT |
+| --- | ---: | ---: | ---: | ---: |
+| Uniform | 24.7801 | **23.9320** | 24.8190 | 3.57% |
+| Clustered | 10.3912 | **9.8587** | 10.3364 | 4.62% |
 
-$$
-\alpha(T)=\max_{v\in V\setminus\{s\}} \frac{d_T(s,v)}{d_G(s,v)}.
-$$
+At this bound, basement and SALT trade places across the two distributions. SALT also reaches shorter wirelengths at more relaxed radius bounds. The [full sweep](results/degree1000/comparison.csv) shows where each method is competitive.
 
-  SALT's lightness $\beta'=w(T)/w(\mathrm{FLUTE})$ is analogous to our normalized wirelength, but $\alpha$ is **not** the same as our $R/R_{\mathrm{CL}}$.
+[Vector figure](results/degree1000/pareto.svg) · [Reference points](results/degree1000/baselines.csv) · [Benchmark protocol](results/degree1000/README.md)
 
-Even when evaluation protocols differ, the released results still demonstrate the effectiveness of our architecture and training. If one prefers SALT's $\alpha$-style objective, the loss can be rewritten accordingly and training restarted with little extra engineering.
+### Small nets · 30 pins
 
-## Degree-30 trade-off (same 10k nets)
+The original direct-inference comparison uses the same [10,000 nets](data/test_data/array_degree30_num10000.npy) for both methods. This dataset is separate from the synthetic large-net and regression inputs.
 
-Test set: `data/test_data/array_degree30_num10000.npy`. `inference_small.py` reports both wirelength $L$ and radius $R$ (max source–sink path).
+![Degree 30 trade-off between normalized wirelength and radius](results/fig10_degree30_ours_vs_salt.png)
 
-Normalized axes match Fig. 10: $X=L/L_{\mathrm{FLUTE}}$, $Y=R/R_{\mathrm{CL}}$.
+<details>
+<summary>Degree 30 reference points and sweep tables</summary>
 
-Baseline points on this set:
+The two reference points are shown below.
 
 | Method | $X=L/L_{\mathrm{FLUTE}}$ | $Y=R/R_{\mathrm{CL}}$ |
 | --- | --- | --- |
 | FLUTE | 1.000 | 1.387 |
 | CL (RSA approx.) | 1.100 | 1.000 |
 
-### OURS ($\lambda$-sweep)
+### Timing-RST ($\lambda$-sweep)
 
 | $\lambda$ | $L$ | $R$ | $X$ | $Y$ |
 | --- | --- | --- | --- | --- |
@@ -70,45 +70,38 @@ Baseline points on this set:
 | 1.5 | 4.2274 | 1.5128 | 1.0050 | 1.1766 |
 | 2 | 4.2094 | 1.5594 | 1.0007 | 1.2128 |
 
-### Comparison figure
+[Actor](results/ours_degree30.csv) · [SALT](results/salt_degree30.csv) · [References](results/fig10_degree30_flute_cl_points.csv) · [Combined data](results/fig10_degree30_tradeoff.csv)
 
-![Degree-30 OURS vs SALT (Fig.10-style)](results/fig10_degree30_ours_vs_salt.png)
+</details>
 
-CSV sources: `results/ours_degree30.csv`, `results/salt_degree30.csv`, `results/fig10_degree30_flute_cl_points.csv`, `results/fig10_degree30_tradeoff.csv`.
+### Metric definitions
 
-## Runtime Measurement
+Wirelength $L$ counts overlapping segments once. Radius $R$ is the maximum source-to-sink path length in the tree, with source $s$.
 
-The runtimes reported in the paper are measured with the neural network **batch mechanism**, following the evaluation methodology of REST [1]: instead of solving nets one by one, multiple nets are packed into a batch and inferred simultaneously on the GPU. Heuristic methods accelerate computation through multi-threading, but their parallelism is bottlenecked by the number of CPU cores and therefore rather limited. In contrast, a neural network batch can scale to thousands or even tens of thousands of nets, offering a far larger degree of parallelism and thus a significant speedup.
+$$
+R(T)=\max_{v\in V\setminus\{s\}}d_T(s,v).
+$$
 
-[1] J. Liu, G. Chen and E. F. Y. Young, "REST: Constructing Rectilinear Steiner Minimum Tree via Reinforcement Learning," 2021 58th ACM/IEEE Design Automation Conference (DAC), San Francisco, CA, USA, 2021, pp. 1135-1140, doi: 10.1109/DAC18074.2021.9586209.
+Following the axes in Fig. 10, we normalize wirelength by FLUTE and radius by CL (approximated with RSA). The large-net figure divides the mean for each setting by the corresponding reference mean on the same distribution.
 
-## Train
+The [PatLabor comparison](https://chen-zhi-yang.github.io/files/Pareto_Optimization_of_Timing_Driven_Routing_Trees.pdf) uses shallowness $\alpha$, the maximum ratio of a tree path to the Manhattan distance for that sink. A short connection with a large detour can determine $\alpha$ even if another sink determines $R$. Compare methods using the same metric and input set.
 
-The model was trained using two GPUs by default, utilizing the DDP module. To initiate the training process, you can use the command `torchrun`.
+## Method
 
-```shell
-sudo env PATH="$PATH" CUDA_VISIBLE_DEVICES=0,1 torchrun --master_port=10002 --nproc_per_node=2 train_lambda.py --degree 10 --batch_size 2048 --weight 0.5
-```
+The FP32 Actor constructs a tree one edge at a time. Both entry points use the [shared decoder](models/inference/). It reuses unchanged graph attention rows and updates dependent rows after each edge. A per-shape probe selects the dense fallback when the sparse reduction order fails the equality check. The probe cannot guarantee identical rounding on every device.
 
-- `CUDA_VISIBLE_DEVICES`: GPUs to use
-- `master_port`: torchrun port
-- `nproc_per_node`: number of GPUs
-- `degree`: net degree of the training samples
-- `weight`: trade-off `λ` between wirelength and max source–sink path (`R`)
+**Direct inference** scores all eight transformed views by default and selects the tree minimizing $(1-\lambda)L+\lambda R$ for each net.
 
-## Inference
+**Divide and merge** groups blocks by their actual pin count, batches them across nets and reuses primary predictions. The risk policy can request axis-swapped inputs or a rotated partition.
 
-Both entry points use the same FP32 Actor and V6 decoder. The training code and checkpoint format remain unchanged. Small nets use all eight views by default. Large nets group blocks by their actual pin count, reuse primary predictions, and request swapped views or a rotated partition only when the risk policy calls for them.
+| Mode | What it does | When to use it |
+| --- | --- | --- |
+| [basement](large/basement/) (default) | Merges blocks using one weight and repairs the resulting tree. | Limit CPU work after inference. |
+| [enhancement](large/enhancement/) | Tries additional merge weights, refines bridges and protects critical paths. | Spend more CPU time to improve the wirelength–radius trade-off. |
 
-| Entry point | Routing behavior |
-| --- | --- |
-| `inference_small.py` | Score complete trees and select one tree per net minimizing $(1-\lambda)L+\lambda R$. |
-| `inference_large.py --mode base` | V4 partition, merge and repair with V5 adaptive scheduling, in `large/basement/`. |
-| `inference_large.py --mode enhancement` | Full V5, including alternative merge weights, path protection and bridge refinement, in `large/enhancement/`. |
+## Installation
 
-### Install
-
-Run from the project root on Linux with an NVIDIA GPU, Python development headers, CMake 3.18+, C++17 and OpenMP. The tested configuration uses Python 3.10, CUDA PyTorch 2.6.0, Triton 3.2.0 and NumPy 2.2.6. Install a CUDA build of PyTorch for your system before installing the inference requirements. The build uses the pybind11 headers shipped with PyTorch.
+Use Linux, an NVIDIA GPU, Python development headers, CMake 3.18+, C++17 and OpenMP. Install a compatible CUDA build of PyTorch first. The tested environment uses Python 3.10, PyTorch 2.6.0, Triton 3.2.0 and NumPy 2.2.6.
 
 ```bash
 python -m pip install -r requirements.txt
@@ -116,32 +109,75 @@ cmake -S . -B build -DPython3_EXECUTABLE="$(command -v python)" -DCMAKE_BUILD_TY
 cmake --build build -j 3
 ```
 
-The modules are built in `large/native/`. For small inference alone build target `v4core` for scoring. Target `base` also builds the partitioner. The full build adds `enhance`.
+The build uses PyTorch's pybind11 headers and writes modules to `large/native/`. For direct inference only, build target `routing_core`. Target `basement` also builds the partitioner. The full build supports both modes.
 
-Place the trained checkpoints under `save/beCalled/<weight>/trst30_<weight>b.pt`, for example `save/beCalled/0.5/trst30_0.5b.pt`. Alternatively use `--checkpoint PATH` for a matching Actor checkpoint. Weights are external. Select a GPU with `--device cuda:0` or `CUDA_VISIBLE_DEVICES`.
+Download the [trained checkpoints](https://drive.google.com/drive/folders/123sZPDjG-jv74o_9MnTQup9z2sgM47lt?usp=sharing). Place each file at `save/beCalled/<weight>/trst30_<weight>b.pt`, e.g. `save/beCalled/0.5/trst30_0.5b.pt`, or supply the matching file with `--checkpoint`.
 
-### Examples
+## Quick start
+
+Run from the repository root. The examples use weight 0.5. Select a GPU with `--device cuda:0` or `CUDA_VISIBLE_DEVICES`.
+
+### Small nets
 
 ```bash
-python inference_small.py --degree 30 --count 500 --weight 0.5 --batch 1000 --transform 8
+python inference_small.py --degree 30 --count 500 --batch 1000 --transform 8
 python inference_small.py --input data/test_data/array_degree30_num10000.npy --out results/paper-input
-python inference_large.py --mode base --degree 1000 --capacity 45 --kind both --count 8
+```
+
+Use `--transform 1` for a single view. By default, `--pack-views 2` groups two views before splitting the batch.
+
+### Large nets
+
+```bash
+python inference_large.py --mode basement --degree 1000 --capacity 45 --kind both --count 8
 python inference_large.py --mode enhancement --degree 1000 --capacity 45 --kind both --count 8
 ```
 
-- Use normalized NumPy arrays of shape `[N, degree, 2]` or `[degree, 2]` with distinct finite points and the source at index zero. Input files supply the degree unless explicitly specified. All input rows are used. Without a file, `--count` selects the number of synthetic nets per distribution. Use `--kind uniform` or `--kind cluster` for a file.
-- `--weight` selects a checkpoint in increments of 0.1 from 0.0 through 0.9. Defaults are 0.5 and a batch limit of 1000. Small inference packs two views at a time by default. Use `--pack-views` to change grouping or `--transform 1` for a single view.
-- Large inference accepts at least three pins and a block capacity of 3 to 64. Risk thresholds in `large/calibration.json` were calibrated for degree 1000 and capacity 45. Other configurations reuse the normalized thresholds with a warning. Check quality before extrapolating to new workloads.
-- Each run writes `summary.csv` and one `.npz` file per distribution under `results/{small,base,enhancement}`. Select distinct `--out` paths to retain multiple runs. Archives contain points, ordered edge pairs (flattened, with orientation encoding the bend), scores in L/R order and weight. The `ms` column measures warm routing time per net including scoring and transfers, excluding loading, validation and file I/O.
-- In `models/inference/`, the incremental decoder caches unchanged GAT rows and invalidates second-layer dependents after each edge. A probe checks the GPU reduction order per batch shape. Incompatible shapes use the dense V5 decoder. The summary counts sparse and fallback rows, including extra views. The probe alone cannot guarantee identical rounding on every GPU.
+These examples use small smoke tests. The benchmark uses 1,000 nets per distribution. Both modes use a 30-pin model with a 45-pin block limit. The Actor accepts variable block sizes. Large inputs need at least three pins. Capacities from 3 through 64 are supported. The [risk thresholds](large/calibration.json) were calibrated at degree 1,000 and capacity 45. Validate other settings on your workload.
 
-### Migration and regression checks
+### Inputs and outputs
 
-The split entry points replace `inference.py`. Use `--batch` and `--count` (aliases `--batch_size` and `--eval_size`), and use `--checkpoint` for custom weights. The old Python divide-and-merge solver, CPU/MST path, standalone polar C++ API and demo targets were removed. For the prior implementation and its example commands, see [the pre-migration revision](https://github.com/Mrsun0/Timing-RST/tree/e8d9c11727995281b0627f463edd38683136544b).
+- Use `--input` for normalized NumPy coordinates shaped `[N, degree, 2]` or `[degree, 2]`. Each net needs distinct finite points with the source first. Choose `--kind uniform` or `--kind cluster` for a file. The entire file is processed.
+- Without a file, `--count` controls the number of generated nets per distribution. The default batch limit is 1,000 rows. A large net contributes multiple block inputs.
+- Select `--weight` from 0.0 through 0.9 in steps of 0.1. Use a separate `--out` directory for each run to avoid overwriting results.
+- Outputs default to `results/small/`, `results/basement/` or `results/enhancement/`. Each distribution has a NumPy archive with points, flattened ordered edges (orientation encodes the bend), scores in $L,R$ order and weight.
+- `summary.csv` reports mean scores, sparse and fallback row counts, and warm routing time in ms per net. Timing includes scoring and transfers and excludes loading, validation and file I/O. Divide synchronized elapsed batch time by the number of original nets.
+
+## Reproduction
+
+Follow the [degree 1,000 protocol](results/degree1000/README.md) to regenerate the sweeps. To redraw the figure directly from the checked-in means, use these commands.
+
+```bash
+python -m pip install matplotlib
+python scripts/plot_degree1000.py
+```
+
+Run input checks locally or enable the full GPU checks with all ten checkpoints installed.
 
 ```bash
 python -m unittest discover -s tests -v
 TIMING_RST_FULL=1 TIMING_RST_LARGE=1 python -m unittest discover -s tests -v
 ```
 
-The first command runs input checks. The opt-in CUDA tests compare all ordered candidates and final scores for 500 nets across ten weights, then exercise both modes on uniform and clustered nets at degrees 80, 100, 500 and 1000. The degree-30 results above describe the published experiment. The synthetic regression set uses different inputs.
+The GPU tests compare all eight candidate views and final results for 500 nets at each weight, then test both modes at degrees 80, 100, 500 and 1,000 on uniform and clustered inputs.
+
+## Training
+
+Use PyTorch distributed training with one process per GPU. This example trains at degree 10 with two GPUs. Adjust the degree, batch size and weight to match your experiment.
+
+```bash
+CUDA_VISIBLE_DEVICES=0,1 torchrun --master_port=10002 --nproc_per_node=2 train_lambda.py --degree 10 --batch_size 2048 --weight 0.5
+```
+
+## Citation
+
+```bibtex
+@inproceedings{yang2023timing,
+  title = {Towards Timing-Driven Routing: An Efficient Learning Based Geometric Approach},
+  author = {Yang, Liying and Sun, Guowei and Ding, Hu},
+  booktitle = {IEEE/ACM International Conference on Computer Aided Design (ICCAD)},
+  year = {2023}
+}
+```
+
+The batch timing protocol follows [REST, DAC 2021](https://doi.org/10.1109/DAC18074.2021.9586209).

@@ -13,5 +13,5 @@ CMakeCache.txt
 # Inference outputs and locally compiled extension modules
 /large/native/*.so
 /results/small/
-/results/base/
+/results/basement/
 /results/enhancement/

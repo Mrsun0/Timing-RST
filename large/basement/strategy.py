@@ -1,4 +1,4 @@
-"""V4 objective with adaptive view scheduling and no extra refinement."""
+"""Single-weight objective with adaptive view scheduling and no extra refinement."""
 
 alternatives = None
 

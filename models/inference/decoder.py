@@ -1,4 +1,4 @@
-"""Dense V5 fallback and shared fused pointer scorer."""
+"""Dense fallback and shared fused pointer scorer."""
 
 import torch
 import triton

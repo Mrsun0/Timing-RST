@@ -35,7 +35,7 @@ class Cases(unittest.TestCase):
         for d in (80, 100, 500, 1000):
             for kind in ("uniform", "cluster"):
                 x = inputs(d, 2, 720000, kind, None)
-                for mode in ("base", "enhancement"):
+                for mode in ("basement", "enhancement"):
                     with self.subTest(degree=d, kind=kind, mode=mode):
                         args = SimpleNamespace(
                             mode=mode, capacity=45, weight=0.5, batch=13
@@ -46,6 +46,6 @@ class Cases(unittest.TestCase):
                         self.assertGreater(
                             stats["sparse_rows"] + stats["fallback_rows"], 0
                         )
-                        if mode == "base":
+                        if mode == "basement":
                             self.assertEqual(stats["cpu_n"], 0)
                         print(mode, kind, d, stats["max_block"], ms, flush=True)

@@ -1,11 +1,11 @@
-"""Divide and merge with V4 base costs or full V5 enhancement."""
+"""Divide and merge with basement or enhancement routing."""
 
 from models.inference.cli import parser, datasets, save
 
 
 def main():
     p = parser(__doc__, large=True)
-    p.add_argument("--mode", choices=["base", "enhancement"], default="base")
+    p.add_argument("--mode", choices=["basement", "enhancement"], default="basement")
     p.add_argument("--capacity", type=int, default=45, metavar="3..64")
     args = p.parse_args()
     if not 3 <= args.capacity <= 64:

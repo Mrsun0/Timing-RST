@@ -1,4 +1,4 @@
-"""Full V5 objective, alternative weights and post-merge refinement."""
+"""Refined objective, alternative weights and post-merge refinement."""
 
 import numpy as np
 from ..native import enhance

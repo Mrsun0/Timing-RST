@@ -1,4 +1,4 @@
-"""Select the strategy lazily so base does not require enhancement modules."""
+"""Select the strategy lazily so basement does not require enhancement modules."""
 
 import json
 import warnings
@@ -11,7 +11,7 @@ from .common import route
 
 @torch.inference_mode()
 def run(model, x, kind, args, predictor=greedy):
-    if args.mode == "base":
+    if args.mode == "basement":
         from .basement import strategy
     else:
         from .enhancement import strategy
@@ -19,7 +19,7 @@ def run(model, x, kind, args, predictor=greedy):
     calibrated = x.shape[1] == 1000 and args.capacity == 45
     if not calibrated:
         warnings.warn(
-            "Using normalized V5 risk thresholds outside the degree 1000 / capacity 45 calibration. Validate quality on your workload."
+            "Using normalized risk thresholds outside the degree 1000 / capacity 45 calibration. Validate quality on your workload."
         )
     cfg = json.loads(Path(__file__).with_name("calibration.json").read_text())[
         f"{kind}_{j}"
