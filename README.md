@@ -8,6 +8,23 @@ Timing-RST learns to route a net while balancing wirelength and the longest path
 
 ### Large nets · 1,000 pins
 
+**On clustered nets, enhancement achieved 3.07× SALT’s throughput with 4.62% less mean wirelength and a 0.87% smaller mean radius.** **basement** reached 6.73× SALT’s rate with 2.85% less wirelength, at the cost of an 8.22% larger radius. These comparisons use the [timed settings](#runtime-analysis) on 1,000 synthetic clustered nets.
+
+#### What changes when pins cluster?
+
+![Two 1,000-pin nets at the same scale. Uniform pins cover the square, while clustered pins form dense groups separated by gaps.](results/degree1000/distributions.png)
+
+The first net from each [benchmark distribution](results/degree1000/README.md#inputs) is shown at the same scale. The orange diamond marks the source. Blue dots are sinks.
+
+| Input | How the pins are placed | Routing challenge |
+| --- | --- | --- |
+| Uniform | Each pin is sampled independently across the unit square. | Connect sinks spread across the entire area while keeping source paths short. |
+| Clustered | Each pin picks one of eight centers sampled from the central square $[0.15, 0.85]^2$ and receives a Gaussian offset on each axis (standard deviation 0.035). Nearby groups can overlap. | Share short connections within groups and choose where longer links enter each group. A detour on one incoming link can affect many sinks. |
+
+Both modes route local blocks in batches. **enhancement** also tries alternative merge weights and refines connections between blocks while protecting critical paths. These steps address the trade-off between sharing a link and taking a shorter route to a distant group. The input clusters are generated independently of the routing blocks.
+
+#### Wirelength and radius across settings
+
 Each panel compares the same 1,000 nets across **basement**, **enhancement** and [SALT](https://github.com/chengengjie/salt). Each marker represents one parameter setting. Smaller values on both axes are better.
 
 [![Wirelength and radius of basement, enhancement and SALT on uniform and clustered nets. The lower row enlarges the low-radius region.](results/degree1000/pareto.png)](results/degree1000/pareto.svg)
@@ -19,7 +36,7 @@ Each panel compares the same 1,000 nets across **basement**, **enhancement** and
 | Uniform | 24.7801 | **23.9320** | 24.8190 | 3.57% |
 | Clustered | 10.3912 | **9.8587** | 10.3364 | 4.62% |
 
-At this bound, basement and SALT trade places across the two distributions. SALT also reaches shorter wirelengths at more relaxed radius bounds. The [full sweep](results/degree1000/comparison.csv) shows where each method is competitive.
+At this bound, enhancement saves more wirelength on clustered nets than on uniform nets. On clustered nets, basement at the timed weight of 0.5 exceeds the radius bound, so this table uses 0.8 for basement. SALT also reaches shorter wirelengths at more relaxed radius bounds. The [full sweep](results/degree1000/comparison.csv) shows where each method is competitive.
 
 [Vector figure](results/degree1000/pareto.svg) · [Reference points](results/degree1000/baselines.csv) · [Benchmark protocol](results/degree1000/README.md)
 
@@ -102,7 +119,9 @@ The [PatLabor comparison](https://chen-zhi-yang.github.io/files/Pareto_Optimizat
 
 **Degree 1,000.** On uniform nets, basement delivers 1.54× SALT’s throughput. Enhancement spends an additional 17.27 ms per net over basement and takes 6.2% more time than SALT. At these settings it reduces mean wirelength from SALT’s 24.819 to 24.001 and mean radius from 1.528 to 1.517.
 
-On clustered nets, basement and enhancement delivered 6.73× and 3.07× SALT’s throughput. Enhancement tried extra merge weights on 974 nets and rotated partitions on 898, compared with 867 and 337 on uniform nets. These extra passes help explain the higher cost on clustered inputs.
+**Why the speed advantage grows on clustered nets.** Moving from uniform to clustered inputs increased SALT’s mean time by a factor of 5.15, compared with 1.17 for basement and 1.58 for enhancement.
+
+Enhancement tried extra merge weights on 974 nets and rotated partitions on 898, compared with 867 and 337 on uniform nets. These extra passes help explain the higher cost on clustered inputs.
 
 **Timing boundaries.** SALT uses its single-threaded CPU batch evaluator with one untimed warm-up and one load of the FLUTE lookup tables per dataset. No transformed views or per-net process restarts are used. Timing-RST uses GPU batches of up to 1,000 rows and includes transfers and CPU tree construction. The results compare throughput at $\lambda=0.5$ and $\varepsilon=0.15$. Routing quality varies by setting.
 
@@ -167,11 +186,12 @@ These examples use small smoke tests. The benchmark uses 1,000 nets per distribu
 
 ## Reproduction
 
-Follow the [degree 1,000 protocol](results/degree1000/README.md) to regenerate the sweeps. To redraw the figure directly from the checked-in means, use these commands.
+Follow the [degree 1,000 protocol](results/degree1000/README.md) to regenerate the sweeps. To redraw the trade-off curves from the checked-in means and regenerate the pin layouts from the benchmark seed, run the following commands.
 
 ```bash
 python -m pip install matplotlib
 python scripts/plot_degree1000.py
+python -m scripts.plot_distributions
 ```
 
 Run input checks locally or enable the full GPU checks with all ten checkpoints installed.
