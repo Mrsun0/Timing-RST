@@ -96,7 +96,7 @@ The two reference points are shown below.
 Wirelength $L$ counts overlapping segments once. Radius $R$ is the maximum source-to-sink path length in the tree, with source $s$.
 
 $$
-R(T)=\max_{v\in V\setminus\{s\}}d_T(s,v).
+R(T)=\max_{v\in V\setminus\lbrace s\rbrace}d_T(s,v).
 $$
 
 Following the axes in Fig. 10, we normalize wirelength by FLUTE and radius by CL (approximated with RSA). The large-net figure divides the mean for each setting by the corresponding reference mean on the same distribution.
