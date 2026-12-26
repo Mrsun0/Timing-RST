@@ -2,7 +2,7 @@
 
 Timing-RST learns to route a net while balancing wirelength and the longest path from the source to any sink. Use the Actor directly on small nets, or divide large nets into blocks and merge their trees. The large-net experiments below extend the original ICCAD 2023 evaluation.
 
-[Paper](https://mrsun0.github.io/gwsun.github.io/files/Routing_Wirelength_Timing.pdf) · [Results](#results) · [Installation](#installation) · [Quick start](#quick-start) · [Reproduction](#reproduction) · [Citation](#citation)
+[Paper](https://mrsun0.github.io/gwsun.github.io/files/Routing_Wirelength_Timing.pdf) · [Results](#results) · [Runtime](#runtime-analysis) · [Installation](#installation) · [Quick start](#quick-start) · [Reproduction](#reproduction) · [Citation](#citation)
 
 ## Results
 
@@ -85,6 +85,28 @@ $$
 Following the axes in Fig. 10, we normalize wirelength by FLUTE and radius by CL (approximated with RSA). The large-net figure divides the mean for each setting by the corresponding reference mean on the same distribution.
 
 The [PatLabor comparison](https://chen-zhi-yang.github.io/files/Pareto_Optimization_of_Timing_Driven_Routing_Trees.pdf) uses shallowness $\alpha$, the maximum ratio of a tree path to the Manhattan distance for that sink. A short connection with a large detour can determine $\alpha$ even if another sink determines $R$. Compare methods using the same metric and input set.
+
+## Runtime analysis
+
+**Mean routing time in milliseconds per net** on a shared Xeon Gold 6326 server with an RTX 6000 Ada. Each row uses the same 1,000 nets for both methods, with one measured pass after warm-up. The last column is SALT time divided by Timing-RST time. Values above 1 favor Timing-RST.
+
+| Degree | Input | Timing-RST mode | Timing-RST (ms) | SALT (ms) | SALT / Timing-RST |
+| ---: | --- | --- | ---: | ---: | ---: |
+| 30 | Test subset | Direct (8 views) | 0.743 | **0.274** | 0.37× |
+| 1,000 | Uniform | basement | **27.36** | 42.03 | 1.54× |
+| 1,000 | Uniform | enhancement | 44.63 | **42.03** | 0.94× |
+| 1,000 | Clustered | basement | **32.14** | 216.30 | 6.73× |
+| 1,000 | Clustered | enhancement | **70.43** | 216.30 | 3.07× |
+
+**Degree 30.** SALT routes each original net once. Direct inference scores eight transformed views per net, or 8,000 candidates in total. SALT processes 2.71× as many nets per second here. This test uses the first 1,000 nets from the degree 30 dataset.
+
+**Degree 1,000.** On uniform nets, basement delivers 1.54× SALT’s throughput. Enhancement spends an additional 17.27 ms per net over basement and takes 6.2% more time than SALT. At these settings it reduces mean wirelength from SALT’s 24.819 to 24.001 and mean radius from 1.528 to 1.517.
+
+On clustered nets, basement and enhancement delivered 6.73× and 3.07× SALT’s throughput. Enhancement tried extra merge weights on 974 nets and rotated partitions on 898, compared with 867 and 337 on uniform nets. These extra passes help explain the higher cost on clustered inputs.
+
+**Timing boundaries.** SALT uses its single-threaded CPU batch evaluator with one untimed warm-up and one load of the FLUTE lookup tables per dataset. No transformed views or per-net process restarts are used. Timing-RST uses GPU batches of up to 1,000 rows and includes transfers and CPU tree construction. The results compare throughput at $\lambda=0.5$ and $\varepsilon=0.15$. Routing quality varies by setting.
+
+[Timing data](results/runtime/timings.csv) · [SALT setup and reproduction](results/runtime/README.md)
 
 ## Method
 
